@@ -31,7 +31,7 @@ into engaging vertical short-form videos.
 ## Project Structure
 
 ```text
-ai-shorts-generator/
+ClipsGenius-AI/
 ├── client/
 ├── server/
 ├── .env
