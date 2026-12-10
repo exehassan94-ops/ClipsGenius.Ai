@@ -1,14 +1,19 @@
 {
-  "name": "server",
+  "name": "clipsgeniusai-server",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Backend API for ClipsGeniusAi",
+  "main": "app.js",
   "scripts": {
     "start": "node app.js",
     "dev": "nodemon app.js"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "clipsgeniusai",
+    "ai",
+    "video",
+    "shorts",
+    "express"
+  ],
   "license": "ISC",
   "type": "module",
   "dependencies": {

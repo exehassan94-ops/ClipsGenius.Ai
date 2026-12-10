@@ -1,7 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import VideoUploader from "../components/VideoUploader";
 import ShortsSettings from "../components/ShortsSettings";
+import ProcessingStatus from "../components/ProcessingStatus";
 import "./Dashboard.css";
+
+function getCurrentStage(progress) {
+  if (progress < 15) return "Video uploaded";
+  if (progress < 30) return "Audio extraction";
+  if (progress < 50) return "AI transcription";
+  if (progress < 70) return "Finding best moments";
+  if (progress < 90) return "Generating Shorts";
+  return "Finalizing videos";
+}
 
 function Dashboard() {
   const [selectedFile, setSelectedFile] = useState(null);
@@ -14,17 +24,53 @@ function Dashboard() {
   });
 
   const [message, setMessage] = useState("");
+  const [progress, setProgress] = useState(0);
+  const [processingStatus, setProcessingStatus] = useState("idle");
+
+  useEffect(() => {
+    if (processingStatus !== "processing" || progress >= 100) {
+      return undefined;
+    }
+
+    const timer = setTimeout(() => {
+      setProgress((previous) => Math.min(previous + 5, 100));
+    }, 600);
+
+    return () => clearTimeout(timer);
+  }, [processingStatus, progress]);
+
+  useEffect(() => {
+    if (progress >= 100 && processingStatus === "processing") {
+      setProcessingStatus("completed");
+      setMessage("Your processing simulation has finished successfully.");
+    }
+  }, [progress, processingStatus]);
 
   const handleFileSelect = (file) => {
+    if (processingStatus === "processing") return;
+
     setSelectedFile(file);
     setMessage("");
+    setProgress(0);
+    setProcessingStatus("idle");
   };
 
   const handleSettingsChange = (name, value) => {
+    if (processingStatus === "processing") return;
+
     setSettings((previous) => ({
       ...previous,
       [name]: value,
     }));
+  };
+
+  const handleRemoveFile = () => {
+    if (processingStatus === "processing") return;
+
+    setSelectedFile(null);
+    setMessage("");
+    setProgress(0);
+    setProcessingStatus("idle");
   };
 
   const handleGenerate = () => {
@@ -33,10 +79,20 @@ function Dashboard() {
       return;
     }
 
-    setMessage(
-      "Your video and settings are ready. AI processing will be connected in a later development phase.",
-    );
+    if (processingStatus === "processing") return;
+
+    setMessage("");
+    setProgress(0);
+    setProcessingStatus("processing");
   };
+
+  const handleReset = () => {
+    setProgress(0);
+    setProcessingStatus("idle");
+    setMessage("");
+  };
+
+  const currentStage = getCurrentStage(progress);
 
   return (
     <div className="dashboard-page">
@@ -52,7 +108,11 @@ function Dashboard() {
 
         <div className="dashboard-status">
           <span></span>
-          WORKSPACE READY
+          {processingStatus === "processing"
+            ? "PROCESSING"
+            : processingStatus === "completed"
+              ? "SIMULATION COMPLETE"
+              : "WORKSPACE READY"}
         </div>
       </div>
 
@@ -71,10 +131,7 @@ function Dashboard() {
             <VideoUploader
               file={selectedFile}
               onFileSelect={handleFileSelect}
-              onRemove={() => {
-                setSelectedFile(null);
-                setMessage("");
-              }}
+              onRemove={handleRemoveFile}
             />
           </section>
 
@@ -94,6 +151,36 @@ function Dashboard() {
             />
           </section>
 
+          {processingStatus !== "idle" && (
+            <section className="dashboard-panel">
+              <div className="panel-heading">
+                <div>
+                  <span className="panel-step">STEP 03</span>
+                  <h2>Processing Status</h2>
+                  <p>Follow the progress of your Shorts generation workflow.</p>
+                </div>
+                <div className="panel-heading-icon">✦</div>
+              </div>
+
+              <ProcessingStatus
+                progress={progress}
+                currentStage={currentStage}
+                status={processingStatus}
+              />
+
+              {processingStatus === "completed" && (
+                <button
+                  type="button"
+                  className="generate-button dashboard-reset-button"
+                  onClick={handleReset}
+                >
+                  Create Another Simulation
+                  <span className="generate-arrow">↻</span>
+                </button>
+              )}
+            </section>
+          )}
+
           <div className="dashboard-generate-area">
             {message && (
               <div className="dashboard-message" role="status">
@@ -105,16 +192,20 @@ function Dashboard() {
               type="button"
               className="generate-button"
               onClick={handleGenerate}
-              disabled={!selectedFile}
+              disabled={!selectedFile || processingStatus === "processing"}
             >
               <span>✦</span>
-              Generate Shorts
+              {processingStatus === "processing"
+                ? "Processing..."
+                : processingStatus === "completed"
+                  ? "Generate Again"
+                  : "Generate Shorts"}
               <span className="generate-arrow">→</span>
             </button>
 
             <p className="generate-disclaimer">
-              AI generation and video rendering will be enabled in a later
-              phase.
+              This is simulated frontend progress. Real AI generation and video
+              rendering will be connected to the backend later.
             </p>
           </div>
         </div>
@@ -152,8 +243,20 @@ function Dashboard() {
             <div className="summary-divider"></div>
 
             <div className="summary-status">
-              <span className={selectedFile ? "status-ready" : ""}></span>
-              {selectedFile ? "Ready for configuration" : "Waiting for video"}
+              <span
+                className={
+                  selectedFile && processingStatus !== "processing"
+                    ? "status-ready"
+                    : ""
+                }
+              ></span>
+              {processingStatus === "processing"
+                ? "Processing your project"
+                : processingStatus === "completed"
+                  ? "Simulation completed"
+                  : selectedFile
+                    ? "Ready for configuration"
+                    : "Waiting for video"}
             </div>
           </div>
 
