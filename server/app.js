@@ -1,15 +1,27 @@
-import "dotenv/config";
+import dns from "node:dns";
+import dotenv from "dotenv";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import cors from "cors";
 
+import connectDB from "./config/db.js";
+import videoRoutes from "./routes/videoRoutes.js";
+
+// Configure DNS before connecting to MongoDB.
+dns.setServers(["8.8.8.8", "8.8.4.4"]);
+
+// Load the root project's .env file.
+dotenv.config({
+  path: fileURLToPath(new URL("../.env", import.meta.url)),
+});
+
 const app = express();
 
-// Trust configuration
 const PORT = process.env.PORT || 5000;
 const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
 const NODE_ENV = process.env.NODE_ENV || "development";
 
-// CORS middleware
+// CORS configuration
 app.use(
   cors({
     origin: CLIENT_URL,
@@ -27,10 +39,14 @@ app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
     message: "ClipsGeniusAi API is running!",
+    database: "connected",
     environment: NODE_ENV,
     timestamp: new Date().toISOString(),
   });
 });
+
+// Video routes
+app.use("/api/videos", videoRoutes);
 
 // Root route
 app.get("/", (req, res) => {
@@ -40,7 +56,7 @@ app.get("/", (req, res) => {
   });
 });
 
-// Handle unknown routes
+// Unknown routes
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -56,25 +72,42 @@ app.use((err, req, res, next) => {
     return next(err);
   }
 
-  const statusCode = err.statusCode || err.status || 500;
+  const statusCode =
+    err.code === "LIMIT_FILE_SIZE" ? 413 : err.statusCode || err.status || 500;
 
   res.status(statusCode).json({
     success: false,
     message:
-      NODE_ENV === "development"
-        ? err.message
-        : "An unexpected server error occurred.",
-    ...(NODE_ENV === "development" && { stack: err.stack }),
+      err.code === "LIMIT_FILE_SIZE"
+        ? "Video file exceeds the 500 MB upload limit."
+        : NODE_ENV === "development"
+          ? err.message
+          : "An unexpected server error occurred.",
+    ...(NODE_ENV === "development" && {
+      stack: err.stack,
+    }),
   });
 });
 
-// Start server
-app.listen(PORT, () => {
-  console.log("------------------------------------");
-  console.log("       ClipsGeniusAi Backend");
-  console.log("------------------------------------");
-  console.log(`Environment: ${NODE_ENV}`);
-  console.log(`Server: http://localhost:${PORT}`);
-  console.log(`Health: http://localhost:${PORT}/api/health`);
-  console.log("------------------------------------");
-});
+// Start server after database connection
+const startServer = async () => {
+  try {
+    await connectDB();
+
+    app.listen(PORT, () => {
+      console.log("------------------------------------");
+      console.log("       ClipsGeniusAi Backend");
+      console.log("------------------------------------");
+      console.log(`Environment: ${NODE_ENV}`);
+      console.log(`Server: http://localhost:${PORT}`);
+      console.log(`Health: http://localhost:${PORT}/api/health`);
+      console.log(`Upload: http://localhost:${PORT}/api/videos/upload`);
+      console.log("------------------------------------");
+    });
+  } catch (error) {
+    console.error("Unable to start ClipsGeniusAi backend.");
+    process.exit(1);
+  }
+};
+
+startServer();
