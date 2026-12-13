@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 // Settings selected by the user
@@ -10,11 +9,11 @@ const settingsSchema = new mongoose.Schema(
       default: 3,
     },
 
+    // Stores ranges such as "30-45"
     clipDuration: {
-      type: Number,
-      default: 60,
-      min: 15,
-      max: 180,
+      type: String,
+      enum: ["15-30", "30-45", "45-60", "60-90"],
+      default: "30-45",
     },
 
     aspectRatio: {
@@ -54,13 +53,8 @@ const shortSchema = new mongoose.Schema(
       min: 0,
     },
 
-    outputPath: {
-      type: String,
-    },
-
-    thumbnailPath: {
-      type: String,
-    },
+    outputPath: String,
+    thumbnailPath: String,
   },
   { _id: true },
 );
@@ -96,13 +90,7 @@ const videoJobSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: [
-        "uploaded",
-        "queued",
-        "processing",
-        "completed",
-        "failed",
-      ],
+      enum: ["uploaded", "queued", "processing", "completed", "failed"],
       default: "uploaded",
     },
 
@@ -133,7 +121,6 @@ const videoJobSchema = new mongoose.Schema(
   },
 );
 
-// Useful indexes for finding jobs
 videoJobSchema.index({ status: 1 });
 videoJobSchema.index({ createdAt: -1 });
 

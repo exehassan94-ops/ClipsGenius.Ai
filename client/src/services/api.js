@@ -8,15 +8,17 @@ const api = axios.create({
   },
 });
 
-// Upload a video to the backend.
-export const uploadVideo = async (file, onUploadProgress) => {
+export const uploadVideo = async (file, settings, onUploadProgress) => {
   const formData = new FormData();
+
   formData.append("video", file);
+  formData.append("settings", JSON.stringify(settings));
 
   const response = await api.post("/videos/upload", formData, {
     headers: {
       "Content-Type": "multipart/form-data",
     },
+
     onUploadProgress: (progressEvent) => {
       if (!progressEvent.total || !onUploadProgress) return;
 
@@ -31,7 +33,6 @@ export const uploadVideo = async (file, onUploadProgress) => {
   return response.data;
 };
 
-// Start Shorts generation.
 export const generateShorts = async (videoId, settings) => {
   const response = await api.post("/jobs/generate", {
     videoId,
@@ -41,21 +42,18 @@ export const generateShorts = async (videoId, settings) => {
   return response.data;
 };
 
-// Retrieve a processing job's status.
 export const getJobStatus = async (jobId) => {
   const response = await api.get(`/jobs/${jobId}`);
 
   return response.data;
 };
 
-// Retrieve generated Shorts.
 export const getGeneratedShorts = async (jobId) => {
   const response = await api.get(`/jobs/${jobId}/shorts`);
 
   return response.data;
 };
 
-// Check backend health.
 export const checkBackendHealth = async () => {
   const response = await api.get("/health");
 

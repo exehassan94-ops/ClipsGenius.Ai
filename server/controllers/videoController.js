@@ -1,4 +1,4 @@
-
+import fs from "node:fs/promises";
 import VideoJob from "../models/VideoJob.js";
 
 export const uploadVideo = async (req, res, next) => {
@@ -10,6 +10,30 @@ export const uploadVideo = async (req, res, next) => {
       });
     }
 
+    let settings = {};
+
+    if (req.body.settings) {
+      try {
+        settings = JSON.parse(req.body.settings);
+      } catch {
+        await fs.unlink(req.file.path).catch(() => {});
+
+        return res.status(400).json({
+          success: false,
+          message: "Invalid generation settings format.",
+        });
+      }
+    }
+
+    if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
+      await fs.unlink(req.file.path).catch(() => {});
+
+      return res.status(400).json({
+        success: false,
+        message: "Generation settings must be a valid object.",
+      });
+    }
+
     const videoJob = await VideoJob.create({
       originalName: req.file.originalname,
       videoPath: req.file.path,
@@ -17,6 +41,12 @@ export const uploadVideo = async (req, res, next) => {
       mimeType: req.file.mimetype,
       status: "uploaded",
       progress: 0,
+      settings: {
+        numberOfShorts: Number(settings.numberOfShorts),
+        clipDuration: settings.clipDuration,
+        aspectRatio: settings.aspectRatio,
+        captions: settings.captions,
+      },
     });
 
     res.status(201).json({
@@ -28,20 +58,16 @@ export const uploadVideo = async (req, res, next) => {
         fileSize: videoJob.fileSize,
         mimeType: videoJob.mimeType,
         status: videoJob.status,
+        settings: videoJob.settings,
         createdAt: videoJob.createdAt,
       },
     });
   } catch (error) {
-    // Remove the uploaded file if database creation fails.
     if (req.file) {
       try {
-        const fs = await import("node:fs/promises");
         await fs.unlink(req.file.path);
       } catch (cleanupError) {
-        console.error(
-          "Uploaded file cleanup failed:",
-          cleanupError.message,
-        );
+        console.error("Uploaded file cleanup failed:", cleanupError.message);
       }
     }
 
